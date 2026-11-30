@@ -2,7 +2,7 @@
 return {
   'David-Kunz/gen.nvim',
   opts = {
-    model = 'gpt-oss:20b', -- The default model to use.
+    model = 'gemma4:e4b', -- The default model to use.ai
     quit_map = '<Esc>', -- set keymap to close the response window
     retry_map = '<c-r>', -- set keymap to re-send the current prompt
     accept_map = '<c-cr>', -- set keymap to replace the previous selection with the last result

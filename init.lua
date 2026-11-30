@@ -20,6 +20,8 @@
 =====================================================================
 --]]
 
+vim.opt.swapfile = false
+
 -- Set <space> as the leader key
 -- See `:help mapleader`
 --  NOTE: Must happen before plugins are loaded (otherwise wrong leader will be used)
@@ -176,6 +178,16 @@ end
 ---@type vim.Option
 local rtp = vim.opt.rtp
 rtp:prepend(lazypath)
+
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'rust',
+  callback = function()
+    vim.opt_local.tabstop = 2
+    vim.opt_local.shiftwidth = 2
+    vim.opt_local.softtabstop = 2
+    vim.opt_local.expandtab = true
+  end,
+})
 
 -- [[ Configure and install plugins ]]
 --
@@ -617,7 +629,6 @@ require('lazy').setup({
         -- clangd = {},
         -- gopls = {},
         -- pyright = {},
-        -- rust_analyzer = {},
         -- ... etc. See `:help lspconfig-all` for a list of all the pre-configured LSPs
         --
         -- Some languages (like typescript) have entire language plugins that can be useful:
@@ -626,7 +637,15 @@ require('lazy').setup({
         -- But for many setups, the LSP (`ts_ls`) will work just fine
         -- ts_ls = {},
         --
-
+        eslint = {
+          settings = {
+            workingDirectories = { mode = 'auto' },
+            experimental = {
+              useFlatConfig = true,
+            },
+            useFlatConfig = true,
+          },
+        },
         lua_ls = {
           -- cmd = { ... },
           -- filetypes = { ... },
@@ -641,7 +660,22 @@ require('lazy').setup({
             },
           },
         },
+        rust_analyzer = {
+          settings = {
+            ['rust-analyzer'] = {
+              cargo = {
+                features = 'all',
+              },
+              check = {
+                command = 'clippy',
+              },
+            },
+          },
+        },
       }
+
+      vim.lsp.config('rust_analyzer', servers.rust_analyzer) -- add this line
+      local ensure_installed = vim.tbl_keys(servers or {})
 
       -- Ensure the servers and tools above are installed
       --
@@ -661,7 +695,6 @@ require('lazy').setup({
         'stylua', -- Used to format Lua code
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
-
       require('mason-lspconfig').setup {
         ensure_installed = {}, -- explicitly set to an empty table (Kickstart populates installs via mason-tool-installer)
         automatic_installation = false,
@@ -672,10 +705,28 @@ require('lazy').setup({
             -- by the server configuration above. Useful when disabling
             -- certain features of an LSP (for example, turning off formatting for ts_ls)
             server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            require('lspconfig')[server_name].setup(server)
+            vim.lsp.config(server_name, server)
+            vim.lsp.enable(server_name)
           end,
         },
       }
+
+      -- RON files: ron-lsp (`cargo install ron-lsp`, not from Mason). It reads the Rust
+      -- structs of the nearest Cargo.toml's tree and maps files to types through a `ron.toml`
+      -- beside it (or a `/* @[crate::path::Type] */` comment at the top of a file).
+      vim.lsp.config('ron_lsp', {
+        cmd = { vim.fn.expand '~/.cargo/bin/ron-lsp' },
+        filetypes = { 'ron' },
+        root_markers = { 'ron.toml', 'Cargo.toml', '.git' },
+        capabilities = capabilities,
+        -- Its formatter re-indents to 4 spaces and expands every one-line def, so it is off;
+        -- conform's format-on-save would otherwise use it for every saved .ron file.
+        on_attach = function(client)
+          client.server_capabilities.documentFormattingProvider = false
+          client.server_capabilities.documentRangeFormattingProvider = false
+        end,
+      })
+      vim.lsp.enable 'ron_lsp'
     end,
   },
 
@@ -740,14 +791,14 @@ require('lazy').setup({
         end)(),
         dependencies = {
           -- `friendly-snippets` contains a variety of premade snippets.
-          --    See the README about individual language/framework/plugin snippets:
-          --    https://github.com/rafamadriz/friendly-snippets
-          -- {
-          --   'rafamadriz/friendly-snippets',
-          --   config = function()
-          --     require('luasnip.loaders.from_vscode').lazy_load()
-          --   end,
-          -- },
+          -- See the README about individual language/framework/plugin snippets:
+          -- https://github.com/rafamadriz/friendly-snippets
+          {
+            'rafamadriz/friendly-snippets',
+            config = function()
+              require('luasnip.loaders.from_vscode').lazy_load()
+            end,
+          },
         },
         opts = {},
       },
@@ -819,6 +870,7 @@ require('lazy').setup({
     },
   },
 
+  --[[
   { -- You can easily change to a different colorscheme.
     -- Change the name of the colorscheme plugin below, and then
     -- change the command in the config to whatever the name of that colorscheme is.
@@ -840,6 +892,7 @@ require('lazy').setup({
       vim.cmd.colorscheme 'tokyonight-night'
     end,
   },
+  ]]
 
   -- Highlight todo, notes, etc in comments
   { 'folke/todo-comments.nvim', event = 'VimEnter', dependencies = { 'nvim-lua/plenary.nvim' }, opts = { signs = false } },
@@ -883,11 +936,17 @@ require('lazy').setup({
   },
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main', -- Rewritten API, requires Neovim 0.12+ and tree-sitter-cli 0.26.1+
+    commit = 'd3b72927d068ca6d30a7e2abf2eea660a14414a9',
+    lazy = false, -- `main` does not support lazy-loading
     build = ':TSUpdate',
-    main = 'nvim-treesitter.configs', -- Sets main module to use for opts
     -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
-    opts = {
-      ensure_installed = {
+    config = function()
+      local treesitter = require 'nvim-treesitter'
+
+      -- Installs any missing parsers in the background
+      treesitter.install {
+        'rust',
         'json',
         'bash',
         'c',
@@ -909,25 +968,43 @@ require('lazy').setup({
         'gitignore',
         'gdscript',
         'godot_resource',
-      },
-      -- Autoinstall languages that are not installed
-      auto_install = true,
-      highlight = {
-        enable = true,
-        -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-        --  If you are experiencing weird indenting issues, add the language to
-        --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-        additional_vim_regex_highlighting = { 'ruby' },
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-      autopairs = { enable = true },
-    },
-    -- There are additional nvim-treesitter modules that you can use to interact
-    -- with nvim-treesitter. You should go explore a few and see what interests you:
-    --
-    --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
-    --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
-    --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
+      }
+
+      local function attach(buf, lang)
+        -- Fails when there is no parser for the language
+        if not vim.api.nvim_buf_is_valid(buf) or not pcall(vim.treesitter.start, buf, lang) then
+          return
+        end
+
+        if lang == 'ruby' then
+          -- Ruby depends on vim's regex highlighting system for its indent rules
+          vim.bo[buf].syntax = 'on'
+        elseif vim.treesitter.query.get(lang, 'indents') then
+          vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+        end
+      end
+
+      local available = treesitter.get_available()
+
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('custom-treesitter', { clear = true }),
+        callback = function(event)
+          local lang = vim.treesitter.language.get_lang(event.match)
+          if not lang then
+            return
+          end
+
+          -- Autoinstall languages that are not installed
+          if vim.list_contains(available, lang) and not vim.list_contains(treesitter.get_installed 'parsers', lang) then
+            treesitter.install(lang):await(vim.schedule_wrap(function()
+              attach(event.buf, lang)
+            end))
+          else
+            attach(event.buf, lang)
+          end
+        end,
+      })
+    end,
   },
 
   -- The following comments only work if you have downloaded the kickstart repo, not just copy pasted the
@@ -955,6 +1032,7 @@ require('lazy').setup({
   -- Custom Plugins
   -- theme:
   { import = 'custom.plugins.theme-custom' },
+  { import = 'custom.plugins.image-preview' },
   -- { import = 'custom.plugins.themes-github' },
   -- { import = 'custom.plugins.theme-lush' },
   -- { import = 'custom.plugins.themes-xcode' },
@@ -974,11 +1052,12 @@ require('lazy').setup({
   -- **
   { import = 'custom.plugins.fugitive' },
   { import = 'custom.plugins.nvim-colorizer' },
-  { import = 'custom.plugins.nvim-ufo' },
+  { import = 'custom.plugins.nvim-origami' },
   -- { import = 'custom.plugins.rust-owl' },
   -- { import = 'custom.plugins.markdown-preview' },
   { import = 'custom.plugins.neogen' },
   -- { import = 'custom.plugins.minimap' },
+  { import = 'custom.plugins.rhai-lsp' },
   --
   -- For additional information with loading, sourcing and examples see `:help lazy.nvim-🔌-plugin-spec`
   -- Or use telescope!
