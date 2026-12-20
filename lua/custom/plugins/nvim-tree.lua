@@ -20,6 +20,9 @@ return {
 
     -- pass to setup along with your other options
     require('nvim-tree').setup {
+      -- Keep the cursor on the name: a block cursor cuts the icons in half.
+      hijack_cursor = true,
+      ---
       view = {
         width = 25,
       },
@@ -33,7 +36,18 @@ return {
       ---
       renderer = {
         icons = {
+          git_placement = 'right_align', -- like Xcode, and keeps the names lined up
+          padding = { icon = '  ' }, -- icons are wider than one cell
           glyphs = {
+            -- The Nerd Font folder closest to Xcode's.
+            folder = {
+              default = '\u{F4D3}',
+              open = '\u{F4D3}',
+              empty = '\u{F4D3}',
+              empty_open = '\u{F4D3}',
+              symlink = '\u{F4D3}',
+              symlink_open = '\u{F4D3}',
+            },
             git = {
               unstaged = '✗',
               staged = '✓',

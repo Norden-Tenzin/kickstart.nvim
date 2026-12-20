@@ -334,7 +334,7 @@ require('lazy').setup({
       { 'nvim-telescope/telescope-ui-select.nvim' },
 
       -- Useful for getting pretty icons, but requires a Nerd Font.
-      { 'nvim-tree/nvim-web-devicons', enabled = vim.g.have_nerd_font },
+      { 'nvim-tree/nvim-web-devicons' },
     },
     config = function()
       -- Telescope is a fuzzy finder that comes with a lot of different things that
@@ -727,6 +727,20 @@ require('lazy').setup({
         end,
       })
       vim.lsp.enable 'ron_lsp'
+
+      -- Swift: sourcekit-lsp ships with Xcode, not Mason. Xcode projects also need a
+      -- `buildServer.json`, made by `xcode-build-server config -project X.xcodeproj -scheme X`.
+      vim.lsp.config('sourcekit', {
+        cmd = { 'xcrun', 'sourcekit-lsp' },
+        filetypes = { 'swift' },
+        capabilities = capabilities,
+        -- Off so that format-on-save does not restyle every saved Swift file.
+        on_attach = function(client)
+          client.server_capabilities.documentFormattingProvider = false
+          client.server_capabilities.documentRangeFormattingProvider = false
+        end,
+      })
+      vim.lsp.enable 'sourcekit'
     end,
   },
 
@@ -844,7 +858,9 @@ require('lazy').setup({
       completion = {
         -- By default, you may press `<c-space>` to show the documentation.
         -- Optionally, set `auto_show = true` to show the documentation after a delay.
-        documentation = { auto_show = false, auto_show_delay_ms = 500 },
+        -- The theme's popups are transparent, so without borders they blend into the code.
+        menu = { border = 'rounded' },
+        documentation = { auto_show = false, auto_show_delay_ms = 500, window = { border = 'rounded' } },
       },
 
       sources = {
@@ -1031,7 +1047,8 @@ require('lazy').setup({
   -- { import = 'custom.plugins' },
   -- Custom Plugins
   -- theme:
-  { import = 'custom.plugins.theme-custom' },
+  { import = 'custom.plugins.xcode-themes' },
+  -- { import = 'custom.plugins.theme-custom' },
   { import = 'custom.plugins.image-preview' },
   -- { import = 'custom.plugins.themes-github' },
   -- { import = 'custom.plugins.theme-lush' },
