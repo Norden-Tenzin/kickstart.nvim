@@ -1,5 +1,5 @@
 return {
-  dir = '~/code/xcode-themes.nvim',
+  'Norden-Tenzin/xcode-themes.nvim',
   lazy = false,
   priority = 1000,
   config = function()
