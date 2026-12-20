@@ -93,6 +93,16 @@ vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
 -- Preview substitutions live, as you type!
 vim.o.inccommand = 'split'
 
+-- Rounded borders on LSP popups such as hover docs (K) and signature help
+local open_floating_preview = vim.lsp.util.open_floating_preview
+---@diagnostic disable-next-line: duplicate-set-field
+function vim.lsp.util.open_floating_preview(contents, syntax, opts, ...)
+  opts = opts or {}
+  opts.border = opts.border or 'rounded'
+  opts.max_width = opts.max_width or 90
+  return open_floating_preview(contents, syntax, opts, ...)
+end
+
 -- Show which line your cursor is on
 vim.o.cursorline = true
 
@@ -257,6 +267,24 @@ require('lazy').setup({
     'folke/which-key.nvim',
     event = 'VimEnter', -- Sets the loading event to 'VimEnter'
     opts = {
+      preset = 'modern', -- a centered box instead of a full-width strip
+      replace = {
+        desc = {
+          -- Show `[S]earch [F]iles` as `Search Files`
+          { '^%[.%] ', '' },
+          { '%[(%w)%]', '%1' },
+          { '^nvim%-tree: ', '' },
+          -- which-key's defaults
+          { '<Plug>%(?(.*)%)?', '%1' },
+          { '^%+', '' },
+          { '<[cC]md>', '' },
+          { '<[cC][rR]>', '' },
+          { '<[sS]ilent>', '' },
+          { '^lua%s+', '' },
+          { '^call%s+', '' },
+          { '^:%s*', '' },
+        },
+      },
       -- delay between pressing a key and opening which-key (milliseconds)
       -- this setting is independent of vim.o.timeoutlen
       delay = 0,
@@ -362,11 +390,18 @@ require('lazy').setup({
         -- You can put your default mappings / updates / etc. in here
         --  All the info you're looking for is in `:help telescope.setup()`
         --
-        -- defaults = {
-        --   mappings = {
-        --     i = { ['<c-enter>'] = 'to_fuzzy_refine' },
-        --   },
-        -- },
+        defaults = {
+          -- Search on top with the best match right below it, like Xcode's Open Quickly
+          sorting_strategy = 'ascending',
+          layout_config = { horizontal = { prompt_position = 'top', preview_width = 0.5 }, width = 0.85, height = 0.8 },
+          -- File name first, then its folder in gray
+          path_display = { filename_first = { reverse_directories = false } },
+          prompt_prefix = ' \u{F002}  ',
+          selection_caret = '  ',
+          entry_prefix = '  ',
+          results_title = false,
+          dynamic_preview_title = true,
+        },
         -- pickers = {}
         extensions = {
           ['ui-select'] = {
@@ -396,7 +431,7 @@ require('lazy').setup({
       vim.keymap.set('n', '<leader>/', function()
         -- You can pass additional configuration to Telescope to change the theme, layout, etc.
         builtin.current_buffer_fuzzy_find(require('telescope.themes').get_dropdown {
-          winblend = 10,
+          winblend = 0,
           previewer = false,
         })
       end, { desc = '[/] Fuzzily search in current buffer' })
@@ -858,7 +893,6 @@ require('lazy').setup({
       completion = {
         -- By default, you may press `<c-space>` to show the documentation.
         -- Optionally, set `auto_show = true` to show the documentation after a delay.
-        -- The theme's popups are transparent, so without borders they blend into the code.
         menu = { border = 'rounded' },
         documentation = { auto_show = false, auto_show_delay_ms = 500, window = { border = 'rounded' } },
       },
